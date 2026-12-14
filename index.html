@@ -21,6 +21,7 @@ h1{font-size:clamp(30px,7vw,46px);line-height:1.15}
 h2{font-size:20px;margin-bottom:12px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:28px}
 .tile{position:relative;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:16px;cursor:pointer;font:inherit;color:inherit;border-left:10px solid var(--c)}
+.tile:first-child{grid-column:1/-1}
 .tile b{display:block;font-size:20px}
 .tile span{color:var(--mute);font-size:14px}
 .tile[aria-pressed=true]{border-color:var(--c);background:var(--c);color:#fff}
@@ -79,10 +80,9 @@ input.bad{border-color:var(--err);background:#fff4f4}
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbx2ZBOM-OrJlcMfzA6Q3Hsi3N1HD2m_bwETeIESfwMB9dpuXEB-byTc8GCJDnGzTkDt/exec';
 
 const CATS = [
-  {key:'ff-m', label:'Free Fire ชาย',  size:4, color:'#f25c05'},
-  {key:'ff-f', label:'Free Fire หญิง', size:4, color:'#d6336c'},
-  {key:'rov-m',label:'ROV ชาย',        size:5, color:'#2f5bea'},
-  {key:'rov-f',label:'ROV หญิง',       size:5, color:'#0f8b8d'},
+  {key:'ff',   label:'Free Fire',      size:4, color:'#f25c05', note:' · ชาย/หญิงรวมกัน'},
+  {key:'rov-m',label:'ROV ชาย',        size:5, color:'#2f5bea', note:''},
+  {key:'rov-f',label:'ROV หญิง',       size:5, color:'#d6336c', note:''},
 ];
 const $ = id => document.getElementById(id);
 let cat = null;
@@ -91,7 +91,7 @@ CATS.forEach(c=>{
   const b = document.createElement('button');
   b.type='button'; b.className='tile'; b.style.setProperty('--c',c.color);
   b.setAttribute('aria-pressed','false');
-  b.innerHTML = `<b>${c.label}</b><span>ทีมละ ${c.size} คน</span>`;
+  b.innerHTML = `<b>${c.label}</b><span>ทีมละ ${c.size} คน${c.note}</span>`;
   b.onclick = ()=>choose(c,b);
   $('tiles').append(b);
 });
