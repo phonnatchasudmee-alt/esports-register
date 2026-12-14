@@ -23,7 +23,8 @@ h2{font-size:20px;margin-bottom:12px}
 .tile{position:relative;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:16px;cursor:pointer;font:inherit;color:inherit;border-left:10px solid var(--c)}
 .tile:first-child{grid-column:1/-1}
 .tile b{display:block;font-size:20px}
-.tile span{color:var(--mute);font-size:14px}
+.tile span{display:block;color:var(--mute);font-size:14px}
+.tile:disabled{opacity:.55;cursor:not-allowed;background:#e4e7ed;border-left-color:#9aa1b0}
 .tile[aria-pressed=true]{border-color:var(--c);background:var(--c);color:#fff}
 .tile[aria-pressed=true] span{color:#ffffffd9}
 .tile:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #111;outline-offset:2px}
@@ -80,25 +81,45 @@ input.bad{border-color:var(--err);background:#fff4f4}
 const ENDPOINT = 'https://script.google.com/macros/s/AKfycbx2ZBOM-OrJlcMfzA6Q3Hsi3N1HD2m_bwETeIESfwMB9dpuXEB-byTc8GCJDnGzTkDt/exec';
 
 const CATS = [
-  {key:'ff',   label:'Free Fire',      size:4, color:'#f25c05', note:' · ชาย/หญิงรวมกัน'},
-  {key:'rov-m',label:'ROV ชาย',        size:5, color:'#2f5bea', note:''},
-  {key:'rov-f',label:'ROV หญิง',       size:5, color:'#d6336c', note:''},
+  {key:'ff',   label:'Free Fire',      size:4, max:12, color:'#f25c05', note:' · ชาย/หญิงรวมกัน'},
+  {key:'rov-m',label:'ROV ชาย',        size:5, max:8,  color:'#2f5bea', note:''},
+  {key:'rov-f',label:'ROV หญิง',       size:5, max:8,  color:'#d6336c', note:''},
 ];
 const $ = id => document.getElementById(id);
 let cat = null;
 
-CATS.forEach(c=>{
-  const b = document.createElement('button');
-  b.type='button'; b.className='tile'; b.style.setProperty('--c',c.color);
-  b.setAttribute('aria-pressed','false');
-  b.innerHTML = `<b>${c.label}</b><span>ทีมละ ${c.size} คน${c.note}</span>`;
-  b.onclick = ()=>choose(c,b);
-  $('tiles').append(b);
-});
+const counts = {};
+function renderTiles(){
+  $('tiles').innerHTML='';
+  CATS.forEach(c=>{
+    const n = counts[c.key];
+    const full = n!==undefined && n>=c.max;
+    const st = n===undefined ? `รับ ${c.max} ทีม`
+      : full ? `เต็มแล้ว (${n}/${c.max} ทีม)`
+      : `สมัครแล้ว ${n}/${c.max} ทีม · เหลือ ${c.max-n}`;
+    const b = document.createElement('button');
+    b.type='button'; b.className='tile'; b.style.setProperty('--c',c.color);
+    b.setAttribute('aria-pressed', String(cat===c));
+    b.disabled = full;
+    b.innerHTML = `<b>${c.label}</b><span>ทีมละ ${c.size} คน${c.note}</span><span><strong>${st}</strong></span>`;
+    b.onclick = ()=>choose(c);
+    $('tiles').append(b);
+  });
+}
+async function loadCounts(){
+  try{
+    const d = await (await fetch(ENDPOINT)).json();
+    if(!d.ok) return;
+    Object.assign(counts,d.counts);
+    if(cat && counts[cat.key]>=cat.max){ cat=null; $('form').style.display='none'; }
+    renderTiles();
+  }catch(e){}
+}
+renderTiles(); loadCounts();
 
-function choose(c,btn){
+function choose(c){
   cat = c;
-  document.querySelectorAll('.tile').forEach(t=>t.setAttribute('aria-pressed',t===btn));
+  renderTiles();
   document.documentElement.style.setProperty('--accent',c.color);
   let h='';
   for(let i=1;i<=c.size;i++){
@@ -153,6 +174,7 @@ $('form').addEventListener('submit', async e=>{
   }catch(err){
     msg.className='msg err';
     msg.textContent = (err.message||'ส่งไม่สำเร็จ') + ' · ลองส่งใหม่อีกครั้ง';
+    loadCounts();
   }finally{
     btn.disabled=false; btn.textContent='ส่งใบสมัคร';
   }
@@ -161,7 +183,7 @@ $('form').addEventListener('submit', async e=>{
 $('again').onclick=()=>{
   $('done').style.display='none'; $('pick').style.display='block';
   $('team').value=''; $('members').innerHTML=''; cat=null;
-  document.querySelectorAll('.tile').forEach(t=>t.setAttribute('aria-pressed','false'));
+  renderTiles(); loadCounts();
   scrollTo(0,0);
 };
 </script>
