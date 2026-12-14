@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สมัครแข่งขัน Free Fire / ROV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eceff4; --card:#fff; --ink:#1b2333; --mute:#5d6678; --line:#d5dae3;
+  --ff:#f25c05; --rov:#2f5bea; --accent:var(--ff); --err:#c62828; --ok:#1f7a4d;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Sarabun,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 16px 80px}
+h1,h2,legend,.tile b{font-family:Kanit,sans-serif;font-weight:700;margin:0}
+h1{font-size:clamp(30px,7vw,46px);line-height:1.15}
+.sub{color:var(--mute);margin:8px 0 28px}
+h2{font-size:20px;margin-bottom:12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:28px}
+.tile{position:relative;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:16px;cursor:pointer;font:inherit;color:inherit;border-left:10px solid var(--c)}
+.tile b{display:block;font-size:20px}
+.tile span{color:var(--mute);font-size:14px}
+.tile[aria-pressed=true]{border-color:var(--c);background:var(--c);color:#fff}
+.tile[aria-pressed=true] span{color:#ffffffd9}
+.tile:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #111;outline-offset:2px}
+#form{display:none}
+.panel{background:var(--card);border-radius:12px;padding:20px;margin-bottom:16px;border-top:6px solid var(--accent)}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+input[type=text]{width:100%;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input.bad{border-color:var(--err);background:#fff4f4}
+.member{display:grid;grid-template-columns:2fr 1fr 80px;gap:10px;margin-bottom:14px}
+.member legend,.who{grid-column:1/-1;font-size:15px;color:var(--accent);margin-bottom:-4px}
+.who{font-family:Kanit,sans-serif;font-weight:500}
+.hp{position:absolute;left:-9999px}
+.msg{min-height:24px;margin:8px 0;font-weight:600}
+.msg.err{color:var(--err)}
+.go{width:100%;font:700 18px Kanit,sans-serif;padding:14px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
+.go:disabled{opacity:.55;cursor:wait}
+#done{display:none;background:var(--card);border-radius:12px;padding:28px;border-top:6px solid var(--ok)}
+#done h2{color:var(--ok);font-size:26px}
+.again{margin-top:14px;font:600 16px Sarabun;padding:10px 18px;border-radius:8px;border:1.5px solid var(--ink);background:none;cursor:pointer}
+@media(max-width:520px){.tiles{grid-template-columns:1fr}.member{grid-template-columns:1fr 1fr}.member input:first-of-type{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main>
+<h1>สมัครแข่งขัน<br>Free Fire / ROV</h1>
+<p class="sub">1 ทีมสมัคร 1 ครั้ง · Free Fire ทีมละ 4 คน · ROV ทีมละ 5 คน</p>
+
+<div id="pick">
+  <h2>1. เลือกรายการ</h2>
+  <div class="tiles" id="tiles"></div>
+</div>
+
+<form id="form" novalidate>
+  <h2>2. กรอกข้อมูลทีม</h2>
+  <div class="panel">
+    <label for="team">ชื่อทีม</label>
+    <input type="text" id="team" maxlength="40" autocomplete="off">
+  </div>
+  <div class="panel" id="members"></div>
+  <input class="hp" type="text" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <div class="msg" id="msg" role="alert"></div>
+  <button class="go" id="send" type="submit">ส่งใบสมัคร</button>
+</form>
+
+<section id="done" role="status">
+  <h2>ส่งใบสมัครเรียบร้อยแล้ว</h2>
+  <p id="doneTxt"></p>
+  <button class="again" id="again" type="button">สมัครทีมอื่นเพิ่ม</button>
+</section>
+</main>
+
+<script>
+// ===== ตั้งค่า: วาง URL ของ Apps Script (Web app) ตรงนี้ =====
+const ENDPOINT = 'https://script.google.com/macros/s/AKfycbx2ZBOM-OrJlcMfzA6Q3Hsi3N1HD2m_bwETeIESfwMB9dpuXEB-byTc8GCJDnGzTkDt/exec';
+
+const CATS = [
+  {key:'ff-m', label:'Free Fire ชาย',  size:4, color:'#f25c05'},
+  {key:'ff-f', label:'Free Fire หญิง', size:4, color:'#d6336c'},
+  {key:'rov-m',label:'ROV ชาย',        size:5, color:'#2f5bea'},
+  {key:'rov-f',label:'ROV หญิง',       size:5, color:'#0f8b8d'},
+];
+const $ = id => document.getElementById(id);
+let cat = null;
+
+CATS.forEach(c=>{
+  const b = document.createElement('button');
+  b.type='button'; b.className='tile'; b.style.setProperty('--c',c.color);
+  b.setAttribute('aria-pressed','false');
+  b.innerHTML = `<b>${c.label}</b><span>ทีมละ ${c.size} คน</span>`;
+  b.onclick = ()=>choose(c,b);
+  $('tiles').append(b);
+});
+
+function choose(c,btn){
+  cat = c;
+  document.querySelectorAll('.tile').forEach(t=>t.setAttribute('aria-pressed',t===btn));
+  document.documentElement.style.setProperty('--accent',c.color);
+  let h='';
+  for(let i=1;i<=c.size;i++){
+    h+=`<div class="member">
+      <div class="who">คนที่ ${i}</div>
+      <input type="text" data-f="name" placeholder="ชื่อ-นามสกุล" aria-label="ชื่อ-นามสกุล คนที่ ${i}">
+      <input type="text" data-f="room" placeholder="ห้อง เช่น 6/1" aria-label="ห้อง คนที่ ${i}">
+      <input type="text" data-f="no" inputmode="numeric" placeholder="เลขที่" aria-label="เลขที่ คนที่ ${i}">
+    </div>`;
+  }
+  $('members').innerHTML = h;
+  $('form').style.display='block';
+  $('msg').textContent='';
+}
+
+$('form').addEventListener('submit', async e=>{
+  e.preventDefault();
+  if(!cat) return;
+  const msg=$('msg'); msg.className='msg'; msg.textContent='';
+  document.querySelectorAll('input.bad').forEach(i=>i.classList.remove('bad'));
+
+  const team=$('team').value.trim();
+  const members=[]; let bad=null;
+  if(!team){ bad=$('team'); }
+  document.querySelectorAll('.member').forEach(m=>{
+    const g=f=>m.querySelector(`[data-f=${f}]`);
+    const name=g('name').value.trim(), room=g('room').value.trim(), no=g('no').value.trim();
+    if(!name&&!bad) bad=g('name');
+    if(!room&&!bad) bad=g('room');
+    if(!/^\d{1,2}$/.test(no)&&!bad) bad=g('no');
+    members.push({name,room,no});
+  });
+  if(bad){
+    bad.classList.add('bad'); bad.focus();
+    msg.className='msg err';
+    msg.textContent = bad.id==='team' ? 'กรอกชื่อทีม'
+      : bad.dataset.f==='no' ? 'เลขที่ต้องเป็นตัวเลข 1-99' : 'กรอกข้อมูลให้ครบทุกช่อง';
+    return;
+  }
+  if(ENDPOINT.startsWith('วาง')){ msg.className='msg err'; msg.textContent='ยังไม่ได้ตั้งค่า ENDPOINT ในไฟล์ index.html'; return; }
+
+  const btn=$('send'); btn.disabled=true; btn.textContent='กำลังส่ง...';
+  try{
+    // text/plain เพื่อเลี่ยง CORS preflight ของ Apps Script
+    const res = await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({cat:cat.key,team,members,website:$('website').value})});
+    const out = await res.json();
+    if(!out.ok) throw new Error(out.error||'ส่งไม่สำเร็จ');
+    $('form').style.display='none'; $('pick').style.display='none';
+    $('doneTxt').textContent=`ทีม "${team}" (${cat.label}) ลงทะเบียนแล้ว`;
+    $('done').style.display='block';
+  }catch(err){
+    msg.className='msg err';
+    msg.textContent = (err.message||'ส่งไม่สำเร็จ') + ' · ลองส่งใหม่อีกครั้ง';
+  }finally{
+    btn.disabled=false; btn.textContent='ส่งใบสมัคร';
+  }
+});
+
+$('again').onclick=()=>{
+  $('done').style.display='none'; $('pick').style.display='block';
+  $('team').value=''; $('members').innerHTML=''; cat=null;
+  document.querySelectorAll('.tile').forEach(t=>t.setAttribute('aria-pressed','false'));
+  scrollTo(0,0);
+};
+</script>
+</body>
+</html>
